@@ -388,8 +388,8 @@ class Nightly:
                                       ).copy()
 
     def _closest_transit_filter(self):
-        delta_transit_jd = apt.Time(self._planets['closest_transit'], format='jd') - self._civil_midday + 12 * u.hour
-        self._planets = self._planets[-0.5 <= (delta_transit_jd.to(u.day).value < 0.5)]
+        delta_transit_jd = self._planets['closest_transit'] - (self._civil_midday.jd + 0.5)
+        self._planets = self._planets[np.abs(delta_transit_jd) <= 0.5]
 
     def _moon_separation_filter(self):
         self._planets = self._planets.query('moon_separation > @self._constraints["moon_separation_min"]'
