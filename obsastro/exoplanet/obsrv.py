@@ -31,10 +31,29 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
 from matplotlib.pyplot import cm
 
+from obsastro.utils.exoplanet import force_exoplanet_name
+
+
 __all__ = ['Obsrv']
 
+plt.rcParams.update(
+    {
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Inter", "DejaVu Sans", "Arial"],
+        "font.size": 10,
+        "axes.labelsize": 11,
+        "axes.titlesize": 12,
+        "axes.titleweight": "bold",
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "axes.edgecolor": "#334155",
+        "axes.linewidth": 0.9,
+    }
+)
 
-def _plot_poly(ax, x, up, down, alpha=0.5, facecolor='0.8', edgecolor='k'):
+
+def _plot_poly(ax, x, up, down, alpha=0.5,
+               facecolor='0.8', edgecolor='k', hatch=None):
     """
     Plot a band as a semi-transparent polygon
 
@@ -51,7 +70,7 @@ def _plot_poly(ax, x, up, down, alpha=0.5, facecolor='0.8', edgecolor='k'):
 
     vertices = list(zip(x, down*24)) + list(zip(x[::-1], (up*24)[::-1]))
     poly = Polygon(vertices,
-                   facecolor=facecolor, edgecolor=edgecolor, alpha=alpha)
+                   facecolor=facecolor, edgecolor=edgecolor, alpha=alpha, hatch=hatch)
     ax.add_patch(poly)
 
 
@@ -79,10 +98,10 @@ def _update_plot(func):
         # subplot(121)
         self.params["plot_ax-airmass"] = \
             ax_airmass = \
-            fig.add_axes([0.06, 0.1, 0.35, 0.85])
+            fig.add_axes((0.06, 0.1, 0.35, 0.85))
 
         # fig.add_subplot(122)
-        self.params["plot_ax-elev"] = fig.add_axes([0.55, 0.1, 0.4, 0.83])
+        self.params["plot_ax-elev"] = fig.add_axes((0.55, 0.1, 0.4, 0.83))
         # Delete right y-axis of the transit night if exists since fig.clf()
         # disconnects it.
         #
@@ -206,11 +225,13 @@ class Obsrv(ocalc.ObsCalc):
 
     def _plot_airmass(self, ax):
         ams = np.arange(1, 3.01, 0.1)
+
         self.params["plot_airmass"] = ax.contourf(self.days.jd-self.days[0].jd,
                                                   self.hours,
                                                   np.array(self.airmass),
                                                   levels=ams,
-                                                  cmap=cm.jet_r,
+                                                  cmap=cm.magma_r,
+#                                                  cmap=cm.jet_r,
                                                   extend="max")
 
     def _plot_twilight(self, ax):
@@ -222,8 +243,10 @@ class Obsrv(ocalc.ObsCalc):
         ax : matplotlib.pyplot.axes
         """
         sx = self.days.jd-self.days[0].jd
-        _plot_poly(ax, sx, self.daily["twilight_set"], self.daily["sunset"])
-        _plot_poly(ax, sx, self.daily["sunrise"], self.daily["twilight_rise"])
+        _plot_poly(ax, sx, self.daily["twilight_set"], self.daily["sunset"],
+                   facecolor='slateblue', alpha=0.6, hatch='///')
+        _plot_poly(ax, sx, self.daily["sunrise"], self.daily["twilight_rise"],
+                   facecolor='slateblue', alpha=0.6, hatch='///')
 
     def _plot_months(self, ax):
         """
@@ -242,7 +265,9 @@ class Obsrv(ocalc.ObsCalc):
         m -= 1
 
         while cum < self.xlims[1]:
-            ax.axvline(cum, ls='--', color='yellow')
+            ax.axvline(cum,
+                       color='#38bdf8', alpha=0.5, linewidth=1.0)
+                       #ls='--', color='yellow')
             cum += month_length[m % 12]
             m += 1
 
@@ -258,8 +283,19 @@ class Obsrv(ocalc.ObsCalc):
         y = self.transit_hours
         half_length = self.transit_info['length']/2
 
-        ax.errorbar(x, y, yerr=half_length, fmt='o', color="w")
-        ax.errorbar(x, y-24, yerr=half_length, fmt='o', color="w")
+        # Left panel colormap & markers
+        marker_style = dict(
+            fmt="o",
+            color="white",
+            ecolor="0.5",
+            markeredgecolor="#0f172a",
+            markeredgewidth=1.1,
+            markersize=5.5,
+            elinewidth=1.2,
+            zorder=5,
+        )
+        ax.errorbar(x, y, yerr=half_length, **marker_style) #='o', color="w")
+        ax.errorbar(x, y-24, yerr=half_length, **marker_style) # ='o', color="w")
 
     def _plot_labels(self, ax, title=''):
         """
@@ -269,9 +305,9 @@ class Obsrv(ocalc.ObsCalc):
         """
         ax.set_title(title)
 #        days = apt.Time((self.days[0] + 2415020), format='jd').strftime('%Y.%m.%d')
-        ax.set_xlabel(f"Days from {self.days[0].isot[0:10]}"
-                      f" (Site: {self.params['site']})")
-        ax.set_ylabel(f'Time (UT). Target: {self.params["target"]}.'
+        ax.set_xlabel(f"Days from {self.days[0].isot[0:10]}."
+                      f" Target: {force_exoplanet_name(self.params["target"])}.")
+        ax.set_ylabel(f'Time (UT) at {self.params['site'].capitalize()}. '
                       f' Offset: {self.transit_info["offset"]:.2f}')
         ax.set_xlim(self.xlims)
         ax.set_ylim(np.array(self.ylims))
@@ -281,8 +317,9 @@ class Obsrv(ocalc.ObsCalc):
         cax.yaxis.set_label_position('left')
         cax.yaxis.set_ticks_position('left')
 
-        ax.text(1.12, 0.04, "Min.", transform=ax.transAxes, ha="center")
-        ax.text(1.12, 0.005,
+        ax.text(1.15, 0.07, "Airmass", transform=ax.transAxes, ha="center")
+        ax.text(1.15, 0.04, "Min.", transform=ax.transAxes, ha="center")
+        ax.text(1.15, 0.005,
                 '{0:.2f}'.format(min(self.airmass.flatten())),
                 transform=ax.transAxes,
                 ha="center")
@@ -349,6 +386,7 @@ class Obsrv(ocalc.ObsCalc):
         minutes = int(60 * (time_label % 1) + 0.5)
         ax.annotate(f'{altitude:.1f}$^\\circ$@ {int(time_label)}:{minutes:02d}UT',
                     (time, pos),
+                    bbox=dict(boxstyle='round,pad=0.25', facecolor='white', edgecolor='none', alpha=0.85),
                     ha='center', va='top', color=color)
 
     def _plot_night(self, jd, ax):
@@ -396,8 +434,13 @@ class Obsrv(ocalc.ObsCalc):
             self.params['plot_figure'].delaxes(self.params['plot_ax-elev2'])
         self.params['plot_ax-elev2'] = ax2
 
-        ax.plot(ut_hours, alt_target)
-        ax.plot(ut_hours, alt_moon, '--')
+        # Right panel colors
+        target_color = "#0f766e"  # Deep teal
+        moon_color = "#d97706"  # Warm amber
+        window_shade = "#0f766e"  # With alpha=0.12
+
+        ax.plot(ut_hours, alt_target, color=target_color)
+        ax.plot(ut_hours, alt_moon, '--', color=moon_color)
 
         setev = np.array([the_24[twi_set_rise_twi_idx[0]].jd] * 2 +
                          [the_24[twi_set_rise_twi_idx[1]].jd] * 2)
@@ -427,7 +470,7 @@ class Obsrv(ocalc.ObsCalc):
         percent = 0  # todo: ts<np.array(ut_hours)<tr
 
         ax.set_ylabel(f'Elevation ({percent}% inside twilight and {altitude_limit}${{^\\degree}}$)')
-        ax.set_xlabel(f'UT time. Moon distance and phase: '
+        ax.set_xlabel(f'UT time barycenter-corrected. Moon: '
                       f'{int(self.params["current_moon_distance"].degree)}${{^\\degree}}$ '
                       f'{float(self.params["current_moon_phase"]):.0f}%')
 
@@ -441,7 +484,8 @@ class Obsrv(ocalc.ObsCalc):
             exit_transit = ((jd-et_out)*24 + length/2)
             if enter_transit > exit_transit:
                 exit_transit += 24
-            facecolor = '0.5'
+            facecolor = "cadetblue"  # Soft crimson
+
             if self.params['current_moon_distance'].degree < 30:
                 facecolor = 'orange'
             if self.params['current_moon_distance'].degree < 10:
@@ -450,9 +494,9 @@ class Obsrv(ocalc.ObsCalc):
                        [0, 0], [90, 90], facecolor=facecolor)
 
             idx = np.argmin(np.abs(ut_hours + 1 - enter_transit))
-            self.plot_values(ut_hours, alt_target, idx, abs_pos=20, marker='-', color='red')
+            self.plot_values(ut_hours, alt_target, idx, abs_pos=20, marker='-', color='#dc2626')
             idx = np.argmin(np.abs(ut_hours - 1 - exit_transit))
-            self.plot_values(ut_hours, alt_target, idx, abs_pos=25, marker='-', color='red')
+            self.plot_values(ut_hours, alt_target, idx, abs_pos=25, marker='-', color='#dc2626')
 
         mm_idx = np.argmax(alt_target)
         self.plot_values(ut_hours, alt_target, mm_idx, abs_pos=85, marker='+', color='blue')

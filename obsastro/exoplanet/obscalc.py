@@ -25,6 +25,7 @@ import astropy.units as u
 import numpy as np
 import os
 import pyvo as vo
+from astropy.coordinates import GCRS
 
 from obsastro import config
 from obsastro.api_provider import ApiService
@@ -101,6 +102,7 @@ class ObsCalc(object):
                  site='paranal',
                  equinox="J2000",
                  phase_offset=0,
+                 harvard_mirror=False,
                  **kwargs):
 
         if not hasattr(self, 'params'):
@@ -120,6 +122,7 @@ class ObsCalc(object):
         self.days = apt.Time.now()
         self.hours = np.array([])
         self.transit_hours = []
+        self._harvard_mirror = harvard_mirror
 
         self.set_site(site)
         self.set_timespan(timespan, **kwargs)
@@ -163,9 +166,16 @@ class ObsCalc(object):
         """
         with apc.solar_system_ephemeris.set('builtin'):
             moon = apc.get_body("moon", date, location=self._location)
-            sun = apc.get_sun(date)
+            sun = apc.get_body("sun", date, location=self._location)
 
-        separation = moon.separation(self._target)
+        obs_gcrs = GCRS(
+            obstime=date,
+            obsgeoloc=self._location.get_gcrs(date).cartesian.without_differentials(),
+            obsgeovel=self._location.get_gcrs(date).velocity,
+        )
+        star_obs_gcrs = self._target.transform_to(obs_gcrs)
+        separation = moon.separation(star_obs_gcrs)
+
         sun_moon_dist = np.sqrt(sun.distance**2 + moon.distance**2 -
                                 2*sun.distance*moon.distance*np.cos(sun.separation(moon)))
         cos_phase_angle = (moon.distance**2 + sun_moon_dist**2 -
@@ -320,7 +330,8 @@ class ObsCalc(object):
                  ]
         self._target = find_target(target,
                                    coo_files=paths,
-                                   equinox=self.params["equinox"])
+                                   equinox=self.params["equinox"],
+                                   harvard_mirror=self._harvard_mirror)
 
         print("Star at RA/DEC: {0:s}/{1:s}"
               .format(self._target.ra.to_string(sep=':'),
@@ -332,7 +343,7 @@ class ObsCalc(object):
         transit_epoch, transit_period, transit_length = apiService.query_transits_ephemeris(
             file_path = paths_transits[0],
             target=target,
-            file_type = "legacy",
+#            file_type = "legacy",
             update= False
         )
         if transit_length is None:
@@ -382,6 +393,12 @@ class ObsCalc(object):
         n_transits = int((jd1-jd0)/tr_period)+2
         tr1 = tr_epoch+tr_period*int((jd0-tr_epoch)/tr_period+0.9)
         self.transits = tr1+np.arange(n_transits)*tr_period
+
+        #barycentric correction
+        self.transits -= apt.Time(self.transits, format='jd',
+                                  location=self._location
+                                  ).light_travel_time(self._target, kind='barycentric').jd
+
         self.transit_hours = (self.transits-(np.fix(self.transits-0.5)+0.5))*24
 
         if jd0 < tr_epoch:
