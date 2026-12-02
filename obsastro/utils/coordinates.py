@@ -269,7 +269,12 @@ def simbad_between_polygons(include_polygon: apc.SkyCoord | Sequence,
     return Simbad.query_tap(query)
 
 
-def find_target(target, coo_files=None, equinox='J2000', extra_info=None, verbose=False):
+def find_target(target,
+                coo_files=None,
+                equinox='J2000',
+                extra_info=None,
+                verbose=False,
+                harvard_mirror=False):
     """
     Obtain coordinates from a target, that can be specified in various formats.
 
@@ -294,6 +299,8 @@ def find_target(target, coo_files=None, equinox='J2000', extra_info=None, verbos
        RA is hms by default, unless 'd' is appended, Dec is always dms.
     equinox : str, optional
        Which astronomy equinox the coordinates refer. Default is J2000
+    harvard_mirror: bool
+       Whether to use harvard mirror when querying Simbad
 
     Returns
     -------
@@ -360,7 +367,8 @@ def find_target(target, coo_files=None, equinox='J2000', extra_info=None, verbos
                 print(" '{0:s}' not understood as coordinates, attempting query "
                       "as name... ".format(target,), end='')
 
-            apiService = ApiService(simbad_votable_fields=extra_info if len(extra_info) > 0 else None)
+            apiService = ApiService(simbad_votable_fields=extra_info if len(extra_info) > 0 else None,
+                                    harvard_mirror=harvard_mirror)
             query = apiService.request_simbad(object_name= target).data # accessing to the data by accessing the data parameter.
             if query is None:
                 # todo: make a nicer planet filtering option

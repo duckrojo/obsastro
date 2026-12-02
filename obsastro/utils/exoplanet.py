@@ -90,6 +90,14 @@ def get_transit_ephemeris_file(target):
 
     return tr_epoch, tr_period, tr_length
 
+def force_exoplanet_name(name) -> str:
+    pattern = re.compile(r"(k2|[a-zA-Z]+)-?(\d+)([A-D]?)(?: |_)?([b-g]?)")
+    match = re.match(pattern, name)
+
+    ret = f"{match[1].upper()}-{match[2]}{match[3]} {match[4] if len(match[4])>0 else 'b'}"
+
+    return ret
+
 def query_transit_ephemeris(target):
 
     warnings.warn("This function will be deprecated. Use API_service instead")

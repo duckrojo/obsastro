@@ -18,6 +18,7 @@ import astroquery.simbad as aqs
 import pandas as pd
 import requests
 from astroquery.ipac.nexsci.nasa_exoplanet_archive import NasaExoplanetArchive
+from obsastro.utils.exoplanet import force_exoplanet_name
 from obsastro.api_provider.api_exceptions import (
     ApiServiceError, HttpProviderError, SimbadProviderError,
     ExoplanetProviderError, LocalFilesProviderError, DataValidationError
@@ -47,8 +48,6 @@ def with_fallback(fallback_func: Optional[Callable] = None,
                     # Try original method
                     return func(self, **kwargs)
                 except Exception as e:
-                    logger.error(f"{self.__class__.__name__} error: {e}")
-
                     # Try fallback if provided
                     if fallback_func:
                         try:
@@ -76,6 +75,7 @@ def with_fallback(fallback_func: Optional[Callable] = None,
                         )
 
                     # Re-raise if no fallback handling succeeded
+                    logger.error(f"{self.__class__.__name__} error: {e}")
                     raise
             return wrapper
         return decorator
@@ -260,9 +260,11 @@ class AstroqueryProvider(DataProviderInterface):
 
     """
 
-    def __init__(self, simbad_votable_fields=None):
+    def __init__(self, simbad_votable_fields=None, harvard_mirror=False):
         self.simbad = aqs.Simbad()
         self.exoplanet_archive = NasaExoplanetArchive()
+        if harvard_mirror:
+            self.simbad.server = 'simbad.harvard.edu'
         if simbad_votable_fields:
             try:
                 self.simbad.add_votable_fields(*simbad_votable_fields)
@@ -412,7 +414,8 @@ class LocalFilesProvider(DataProviderInterface):
         Queries the Nasa Exoplanet Archive for the transit data of the target planet.
         Designed to be a fallback for the local files provider case.
         """
-        target = kwargs.get("target")
+        target = force_exoplanet_name(kwargs.get("target"))
+
         if not target:
             raise ApiServiceError(
                 message="Target planet name is required for fallback query",
@@ -465,8 +468,6 @@ class LocalFilesProvider(DataProviderInterface):
             )
 
 
-
-
     @with_fallback(fallback_func=fallback_transit)
     def load_transit_txt_legacy(self, file_path: str, target: str):
         """
@@ -511,7 +512,8 @@ class LocalFilesProvider(DataProviderInterface):
             )
         else:
             raise LocalFilesProviderError(
-                message=f"Target {target} not found in file {file_path}, executing fallback query to NEA",
+                message=f"Target {target} not found in file {file_path},"
+                        f" executing fallback query to NASA Exoplanet Archive",
             )
 
 
@@ -532,12 +534,17 @@ class ApiService:
 
     """
 
-    def __init__(self, verbose=False, simbad_votable_fields=None):
+    def __init__(self, verbose=False,
+                 simbad_votable_fields=None,
+                 harvard_mirror=False,
+                 ):
 
         self.local_files_provider = LocalFilesProvider(api_service=self)
         self.http_provider = HttpProvider()
         self.astroquery_provider = AstroqueryProvider(
-            simbad_votable_fields=simbad_votable_fields)
+            simbad_votable_fields=simbad_votable_fields,
+            harvard_mirror=harvard_mirror,
+        )
         self.verbose = verbose
         if simbad_votable_fields:
             self.add_simbad_votable_fields(*simbad_votable_fields)
@@ -679,9 +686,6 @@ class ApiService:
         
         if not target:
             raise ApiServiceError(message="Target planet name is required")
-        
-
-        
         
         target_with_underscore = target.replace(" ", "_")
         
