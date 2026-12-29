@@ -42,6 +42,9 @@ TwoTuple = Tuple[float, float]
 
 __all__ = ['query_full_exoplanet_db', 'Nightly']
 
+observatories = {"lasilla": "La Silla",
+                 "paranal": "Paranal"}
+
 exoplanet_cache = AstroCache(max_cache=int(1e12),
                              lifetime=7,
                              verbose= False,
@@ -167,7 +170,7 @@ class Nightly:
 
     def observatory(self,
                     observatory):
-        self._observatory_name = observatory
+        self._observatory_name = observatories[observatory] if observatory in observatories else observatory
         self._observatory = apc.EarthLocation.of_site(observatory)
         self._planets = self._planets_all.copy()
         self._stage = 0
@@ -479,7 +482,38 @@ class Nightly:
         self.apply_filters_needed()
         filtered_planets = self._planets.sort_values('transit_i', axis=0)
 
-        f, ax = figaxes(ax, figsize=(10, 15))
+        f = plt.figure(figsize=(10, 15))
+        # 1. Main Title (bold, slightly larger, pushed near the top)
+        f.suptitle(
+            f"Planetary Transits at {self._observatory_name} Observatory",
+            fontsize=15,
+            fontweight="bold",
+            y=0.96,  # Vertical position in figure coordinates (0 to 1)
+        )
+
+        # 2. Subtitle (regular weight, slightly smaller, placed just below suptitle)
+        f.text(
+            0.5,  # Horizontal center
+            0.94,  # Vertical position just under suptitle
+            f"Night after local {self._date} | Transit visibility with {self._constraints['baseline_max']}h "
+            f"baseline & {self._constraints['altitude_min']}$^{{\\circ}}$ minimum elevation",
+            ha="center",
+            va="top",
+            fontsize=11,
+            color="#333333",
+        )
+
+        # 3. Adjust figure margins so the top x-axis label ("LAST") doesn't collide with the subtitle
+        #    and left margin accommodates long names like "EPIC 220674823 b"
+        f.subplots_adjust(
+            top=0.89,  # Leave room for suptitle + subtitle + top x-axis
+            bottom=0.09,  # Leave room for bottom x-axis + legend
+            left=0.14,  # Prevent clipping y-axis target labels
+            right=0.9,
+        )
+
+        ax = f.add_subplot(111)
+
         self.figure = f
         cum_altitude = 0  # cumulative offset
         cmap = mpl.cm.get_cmap(name='OrRd')
@@ -508,10 +542,10 @@ class Nightly:
                             cum_altitude, color=cmap(info['rank']/10), alpha=0.8)
             if baseline_i_index < transit_i_index:
                 ax.fill_between(jd[baseline_i_index:transit_i_index], altitudes[baseline_i_index:transit_i_index],
-                                cum_altitude, color='blue', alpha=0.8)
+                                cum_altitude, color='#234E9B', alpha=0.8)
             if baseline_f_index > transit_f_index:
                 ax.fill_between(jd[transit_f_index:baseline_f_index], altitudes[transit_f_index:baseline_f_index],
-                                cum_altitude, color='blue', alpha=0.8)
+                                cum_altitude, color='#234E9B', alpha=0.8)
 
             if info['transit_observable_ratio'] < 0.99999:
                 middle_index = (transit_i_index + transit_f_index)//2
@@ -519,17 +553,20 @@ class Nightly:
                         f"{100 * info['transit_observable_ratio']:.0f}%",
                         fontsize=9, color='goldenrod', ha="center")
             ax.text(jd[baseline_f_index], cum_altitude,
-                    s=f"{transit_time[baseline_f_index].iso[11:16]} - P{info['pl_orbper']:.1f}d",
+                    s=f"{transit_time[baseline_f_index].iso[11:16]}",
                     fontsize=9)
-            ax.text(jd[baseline_f_index], cum_altitude + altitude_separation//2,
-                    s=f"{info['sy_vmag']}, {info['moon_separation']:.0f}$^\\circ$",
-                    fontsize=9)
+            ax.text(self._sunset.jd + 0.02, cum_altitude + altitude_separation//2,
+                    s=f"{info['pl_orbper']:.1f}d\n{info['moon_separation']:.0f}$^\\circ$",
+                    fontsize=9, ha='left')
+            ax.text(self._sunset.jd+0.02, cum_altitude + altitude_separation//2,
+                    s=f"$P=$\n$\\Delta L=$",
+                    fontsize=9, ha='right')
             ax.text(jd[baseline_i_index], cum_altitude,
                     s=transit_time[baseline_i_index].iso[11:16],
                     fontsize=9, ha='right')
-            ax.text(jd[baseline_i_index], cum_altitude + altitude_separation//2,
-                    s=f"$\\delta$ {info['dec']:.1f}",
-                    fontsize=9, ha='right')
+            # ax.text(jd[baseline_i_index], cum_altitude + altitude_separation//2,
+            #         s=f"$\\delta$ {info['dec']:.1f}",
+            #         fontsize=9, ha='right')
 
             cum_altitude += altitude_separation
 
@@ -538,7 +575,8 @@ class Nightly:
             f.colorbar(mappable=scalar_mappable, ticks=[0, 5, 10],
                        cax=cax, orientation='vertical', shrink=0.5,
                        )
-        ax.set_xlabel(f'Planetary transits at "{self._observatory_name}" for the night after {self._date}', fontsize=13)
+#        ax.set_xlabel(f'Planetary transits at "{self._observatory_name}" for the night after {self._date}', fontsize=13)
+        ax.set_xlabel(f'UTC time', fontsize=13)
         delta_night = self._end_night.jd - self._start_night.jd
         ticks = [self._sunset.jd,
                  self._start_night.jd, self._end_night.jd,
@@ -548,10 +586,10 @@ class Nightly:
                       self._end_night.jd + 0.2 * delta_night]
         ax.set_xticks(ticks)
         na = self._constraints['night_angle']
-        twilight = 'Civ' if na == -6 else 'Naut' if na == -12 else 'Ast' if na == -18 else str(na)+r"$^{\circ}$"
+        twilight = 'Civil' if na == -6 else 'Nautical' if na == -12 else 'Astronomical' if na == -18 else str(na)+r"$^{\circ}$"
         ax.set_xticklabels(["",
-                            str(self._start_night.value)[8:-7].replace(" ", f"({twilight})"),
-                            str(self._end_night.value)[8:-7].replace(" ", f"({twilight})"),
+                            str(self._start_night.value)[5:-7] + f"\n{twilight} Dusk",
+                            str(self._end_night.value)[5:-7] + f"\n{twilight} Dawn",
                             ""])
 
         ax.axvline(ticks[1], color='grey', linestyle='--', alpha=0.5, zorder=-1)
@@ -560,7 +598,12 @@ class Nightly:
         ax.axvspan(ticks[3], plot_xlims[1], color='mistyrose', alpha=0.5, zorder=-1)
 
         ax.set_yticks(altitude_separation*np.arange(len(self._planets)))
-        ax.set_yticklabels(filtered_planets['pl_name'])
+        ax.set_yticklabels(r"$\mathbf{" +
+                           filtered_planets['pl_name'] +
+                           f"}}$\n$\\delta=$" +
+                           filtered_planets['dec'].round(2).astype(str) +
+                           "\n$M_V=$" +
+                           filtered_planets['sy_vmag'].round(2).astype(str))
         ax.set_xlim(plot_xlims)
         plt.setp(ax.yaxis.get_majorticklabels(), rotation=5, va="bottom")
         ax.grid(visible=True, axis="y")
@@ -570,7 +613,7 @@ class Nightly:
             lims[1] += 24
         ax2.set_xlim(lims)
         ax2.xaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda x, _: f"{x % 24:g}$^h$"))
-        ax2.set_xlabel("Local Apparent Sidereal Time")
+        ax2.set_xlabel("Local Apparent Sidereal Time (LAST)")
 
         if mark_ra is not None:
             ax2.axvspan(mark_ra[0], mark_ra[1], alpha=0.2, color='gray')
