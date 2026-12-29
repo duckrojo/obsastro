@@ -33,10 +33,10 @@ Run application commands from the checkout: the current project metadata has
 no build-system configuration, so the environment sync does not install
 ``obsastro`` as a distribution.
 
-The import package is named ``obsastro``, while the current project metadata
-calls its distribution ``procastro``. Do not infer from that metadata that a
-particular release is available on PyPI; use the repository checkout unless a
-release source has been independently confirmed.
+The import package and project distribution are both named ``obsastro``. Do
+not infer from that metadata that a particular release is available on PyPI;
+use the repository checkout unless a release source has been independently
+confirmed.
 
 Runtime considerations
 ----------------------

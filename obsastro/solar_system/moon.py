@@ -1,12 +1,12 @@
 import matplotlib.pyplot as plt
-import procastro as pa
 import astropy.coordinates as apc
 import astropy.time as apt
 import astropy.units as u
 import numpy as np
 from scipy.spatial.transform import Rotation as R
+from obsastro.utils.general import figaxes
 
-f, ax = pa.figaxes()
+f, ax = figaxes()
 f.tight_layout()
 ax.set_aspect('equal')
 

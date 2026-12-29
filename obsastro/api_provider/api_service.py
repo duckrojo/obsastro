@@ -1,5 +1,5 @@
 """
-API that encapsulates all possible services used in PROCASTRO.
+API that encapsulates all possible services used in OBSASTRO.
 The idea behind this API is to take advantage of the class hierarchy to create a single API that can be used to access all services.
 For example, we have a DataProvider abstract class, which is above all the Transport methods (HTTP, SQL, localfiles)
 Then, we have a DataProvider implementation for each transport method (HTTP, SQL, LOCALFILES)

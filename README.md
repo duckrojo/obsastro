@@ -3,10 +3,9 @@
 Tools for planning and visualizing astronomical observations, including exoplanet
 transits and solar-system ephemerides.
 
-The Python import package is `obsastro`. To use the current source checkout, see
-the [installation guide](docs/installation.rst).
-The project metadata currently names the distribution `procastro`; this README
-does not assume that a package with either name is published on PyPI.
+The Python import package and project distribution are both named `obsastro`.
+To use the current source checkout, see the [installation guide](docs/installation.rst).
+This README does not assume that a package with this name is published on PyPI.
 
 ## Getting started
 

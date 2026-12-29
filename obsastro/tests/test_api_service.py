@@ -3,11 +3,9 @@ import pandas as pd
 import pytest
 import requests
 import pyvo as vo
-import pyvo.dal.exceptions
-from astropy.table import QTable
-import procastro as pa
-from procastro.api_provider.api_exceptions import ApiServiceError, HttpProviderError
-from procastro.api_provider.api_service import ApiResult, ApiService, DataProviderInterface, HttpProvider, with_fallback 
+
+from obsastro.api_provider.api_exceptions import ApiServiceError, HttpProviderError
+from obsastro.api_provider.api_service import ApiResult, ApiService, DataProviderInterface, HttpProvider, with_fallback
 
 @pytest.fixture
 def apiService():
@@ -235,7 +233,7 @@ def test_simbad_with_bad_args():
     assert response.data is None
     
     # Check for the correct error type and message
-    from procastro.api_provider.api_exceptions import AstroqueryProviderError
+    from obsastro.api_provider.api_exceptions import AstroqueryProviderError
     assert isinstance(response.error,AstroqueryProviderError)
     assert response.source == "AstroqueryProvider"
     assert response.is_fallback is False
@@ -288,7 +286,7 @@ def test_exoplanet_provider_query():
 
 
 def test_local_files_provider():
-    from procastro import config
+    from obsastro import config
     config_exo = config.config_user("exoplanet")
     target = "WASP-5 b"
     paths_transits = [config_exo['transit_file'],

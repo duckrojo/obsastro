@@ -187,7 +187,7 @@ class Obsrv(ocalc.ObsCalc):
 
     See Also
     --------
-    procastro.obsrv.ObsCalc : Parent class which computes transit data
+    obsastro.exoplanet.obscalc.ObsCalc : Parent class which computes transit data
 
     """
 
