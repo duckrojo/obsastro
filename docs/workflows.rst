@@ -21,6 +21,14 @@ The constructor accepts observing constraints such as minimum altitude,
 twilight angle, Moon separation, target magnitudes, and transit coverage. Its
 defaults are defined by ``Nightly`` in ``obsastro.exoplanet.nightly``.
 
+.. figure:: _static/workflows/nightly-2026-11-27.png
+   :alt: Nightly transit visibility chart for La Silla on 2026-11-27
+   :width: 650 px
+
+   Captured ``Nightly`` output for the documented observatory and date. The
+   candidate list and plotted values can change as the source catalog is
+   updated.
+
 Interactive transit view
 ------------------------
 
@@ -42,6 +50,15 @@ importing ``obsastro.exoplanet`` or ``matplotlib.pyplot``.
 Construction queries transit and coordinate data, so network and service
 availability matter. For a non-interactive or headless environment, use a
 non-interactive plotting backend or another workflow.
+
+.. figure:: _static/workflows/obsrv-wasp-49b-2026.png
+   :alt: WASP-49 b yearly transit overview with the September 8, 2026 transit selected
+   :width: 100%
+
+   Static capture of the overview and selected-transit detail. SIMBAD returned
+   HTTP 504 during capture, so the target coordinates were taken from the
+   NASA Exoplanet Archive; the example above still uses the normal name
+   resolver.
 
 Orbital phase coverage
 ----------------------
@@ -65,6 +82,15 @@ and duration, it queries the Exoplanet Archive. Resolving a target name and
 observatory can also depend on external catalog/site data. An interactive
 plotting backend is needed when ``show=True``.
 
+.. figure:: _static/workflows/phases-wasp-76b-2025-2026.png
+   :alt: Twenty-day crop of WASP-76 b phase coverage from September 23 through October 13, 2025
+   :width: 100%
+
+   A 20-day crop of the annual phase-coverage result, zoomed for readability.
+   SIMBAD returned HTTP 404 during capture, so the target coordinates were
+   taken from the NASA Exoplanet Archive; the example above still uses the
+   normal name resolver.
+
 JPL Horizons ephemerides
 ------------------------
 
@@ -82,6 +108,13 @@ availability to affect the result.
        "mars", "lasilla", Time(["2026-07-26", "2026-07-27"])
    )
    coordinates = ephemeris["skycoord"]
+   print(coordinates.to_string("hmsdms"))
+
+Captured console output:
+
+.. code-block:: text
+
+   ['05h10m30.97s +22d57m42.5s', '05h13m27.93s +23d01m53s']
 
 The lower-level ``jpl_body_from_str``, ``jpl_times_from_time``, and
 ``jpl_observer_from_location`` helpers can be combined with ``read_jpl`` when
@@ -102,6 +135,13 @@ on later runs.
 
    times = Time(["2026-07-26", "2026-07-27"])
    body_map("mars", "lasilla", times, filename="mars.gif")
+
+.. figure:: _static/workflows/body-map-mars-2026.gif
+   :alt: Two-frame Mars body-map animation for 2026-07-26 and 2026-07-27
+   :width: 500 px
+
+   Captured two-frame animation from the documented dates and location. The
+   map selection and ephemeris values can vary when remote data are updated.
 
 The function accepts named locations on the body using ``locations`` and can
 filter map alternatives with ``detail``. GIF output uses Matplotlib's Pillow
