@@ -1,18 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "obsastro"
 version = "0.0.1"
 description = "Framework to easily schedule astronomical observations"
 requires-python = ">=3.13"
 
-
-authors = ["Patricio Rojo <pato@das.uchile.cl>"]
+authors = [{ name = "Patricio Rojo", email = "pato@das.uchile.cl" }]
 license = "BSD-3-Clause"
 readme = "README.md"
-documentation = "https://obsastro.readthedocs.io/en/latest/"
-repository = "https://github.com/duckrojo/obsastro"
-exclude = [
-    "execs"
-]
 
 dependencies = [
     "astropy",
@@ -30,11 +28,24 @@ dependencies = [
     "tqdm",
 ]
 
+[project.urls]
+Documentation = "https://obsastro.readthedocs.io/en/latest/"
+Repository = "https://github.com/duckrojo/obsastro"
+
 [dependency-groups]
 dev = [
     "ipython>=9.19.1",
     "pandas-stubs>=2.3.0.250703",
 ]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["obsastro*"]
+exclude = ["obsastro.tests", "obsastro.tests.*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+obsastro = ["defaults/*", "solar_system/images/*.xml"]
 
 [tool.uv]
 #extra-build-variables = {

@@ -1,0 +1,48 @@
+Metadata-Version: 2.4
+Name: obsastro
+Version: 0.0.1
+Summary: Framework to easily schedule astronomical observations
+Author-email: Patricio Rojo <pato@das.uchile.cl>
+License-Expression: BSD-3-Clause
+Project-URL: Documentation, https://obsastro.readthedocs.io/en/latest/
+Project-URL: Repository, https://github.com/duckrojo/obsastro
+Requires-Python: >=3.13
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: astropy
+Requires-Dist: astroquery
+Requires-Dist: cachetools
+Requires-Dist: cartopy
+Requires-Dist: diskcache
+Requires-Dist: jplephem
+Requires-Dist: lxml
+Requires-Dist: matplotlib
+Requires-Dist: pandas
+Requires-Dist: platformdirs
+Requires-Dist: scipy
+Requires-Dist: tomli-w
+Requires-Dist: tqdm
+Dynamic: license-file
+
+# obsastro
+
+Tools for planning and visualizing astronomical observations, including exoplanet
+transits and solar-system ephemerides.
+
+The Python import package and project distribution are both named `obsastro`.
+To use the current source checkout, see the [installation guide](docs/installation.rst).
+This README does not assume that a package with this name is published on PyPI.
+
+## Getting started
+
+The project requires Python 3.13 or newer. From a clone of this repository, use
+`uv sync` to create the locked development environment. The
+[workflow guide](docs/workflows.rst) has examples for transit planning and JPL
+Horizons queries, including their network and plotting requirements.
+
+## Documentation
+
+Read the [guides](docs/index.rst) for installation, configuration, example
+workflows, and an overview of the public API. The documentation is configured
+for deployment to Read the Docs; the installation guide also explains how to
+build it locally.

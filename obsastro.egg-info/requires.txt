@@ -1,0 +1,13 @@
+astropy
+astroquery
+cachetools
+cartopy
+diskcache
+jplephem
+lxml
+matplotlib
+pandas
+platformdirs
+scipy
+tomli-w
+tqdm

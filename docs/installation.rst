@@ -22,20 +22,26 @@ and sync its locked environment:
    cd obsastro
    uv sync
 
-Run project Python commands in that environment with ``uv run``. For example,
-from the repository root:
+``uv sync`` installs the project into the environment in editable mode. Run
+project Python commands there with ``uv run``. For example, from the repository
+root:
 
 .. code-block:: console
 
    uv run python -c "import obsastro; print(obsastro.__file__)"
 
-Run application commands from the checkout: the current project metadata has
-no build-system configuration, so the environment sync does not install
-``obsastro`` as a distribution.
+Build a wheel and source distribution from the repository root with:
 
-The import package and project distribution are both named ``obsastro``. Do
-not infer from that metadata that a particular release is available on PyPI;
-use the repository checkout unless a release source has been independently
+.. code-block:: console
+
+   uv build
+
+The distributions are written to ``dist/``. Install a built wheel into an
+environment with ``uv pip install dist/obsastro-0.0.1-py3-none-any.whl``.
+
+The import package and project distribution are both named ``obsastro``. This
+build configuration does not imply that a release is available on PyPI; use
+the repository checkout unless a release source has been independently
 confirmed.
 
 Runtime considerations
