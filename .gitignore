@@ -1,2 +1,4 @@
 /uv.lock
 .idea/
+/docs/autoapi/
+/docs/_build

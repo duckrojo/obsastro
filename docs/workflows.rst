@@ -20,6 +20,9 @@ miss and a working Matplotlib backend.
 The constructor accepts observing constraints such as minimum altitude,
 twilight angle, Moon separation, target magnitudes, and transit coverage. Its
 defaults are defined by ``Nightly`` in ``obsastro.exoplanet.nightly``.
+The generated :doc:`Nightly API reference
+<autoapi/obsastro/exoplanet/nightly/index>` documents the class parameters and
+public methods.
 
 .. figure:: _static/workflows/nightly-2026-11-27.png
    :alt: Nightly transit visibility chart for La Silla on 2026-11-27

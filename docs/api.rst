@@ -1,8 +1,9 @@
 API overview
 ============
 
-This overview is maintained manually so that importing application modules is
-not part of the Sphinx build. Names below refer to the current source tree.
+This overview is maintained manually. The detailed Nightly reference is
+generated from source docstrings by static parsing, so the Sphinx build does
+not import application modules or initialize caches.
 
 Exoplanet tools
 ---------------
@@ -10,7 +11,9 @@ Exoplanet tools
 ``obsastro.exoplanet`` exposes the principal exoplanet workflow classes:
 
 * ``Nightly`` — query and plot transit candidates for an observatory and
-  observing date. Construction queries the full exoplanet database.
+  observing date. See the generated :doc:`Nightly API reference
+  <autoapi/obsastro/exoplanet/nightly/index>` for constructor options,
+  constraints, and public methods.
 * ``Obsrv`` — interactive transit and airmass visualization for a target.
   It accepts target/time/site options and additional options documented in
   ``obsastro.exoplanet.obsrv``.
@@ -19,6 +22,11 @@ Exoplanet tools
 * ``query_full_exoplanet_db(query_id, force=False)`` — query the exoplanet
   archive and return a pandas DataFrame; ``query_id`` is used for cache
   hashing.
+
+.. toctree::
+   :hidden:
+
+   autoapi/obsastro/exoplanet/nightly/index
 
 Solar-system tools
 ------------------

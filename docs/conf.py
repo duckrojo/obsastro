@@ -3,8 +3,18 @@ copyright = "2026, Patricio Rojo"
 author = "Patricio Rojo"
 release = "0.1.0"
 
-# Keep the docs build independent of application imports, caches, and network APIs.
-extensions = []
+# AutoAPI parses the selected source file instead of importing application modules.
+extensions = ["autoapi.extension", "sphinx.ext.napoleon"]
+autoapi_type = "python"
+autoapi_dirs = ["../obsastro"]
+autoapi_file_patterns = ["nightly.py"]
+autoapi_root = "autoapi"
+autoapi_options = ["members", "show-inheritance", "show-module-summary", "special-members"]
+autoapi_python_class_content = "both"
+autoapi_add_toctree_entry = True
+napoleon_google_docstring = True
+napoleon_numpy_docstring = True
+suppress_warnings = ["autoapi.python_import_resolution"]
 templates_path = []
 exclude_patterns = ["_build"]
 root_doc = "index"

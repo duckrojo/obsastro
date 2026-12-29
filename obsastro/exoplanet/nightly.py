@@ -17,6 +17,8 @@
 #
 # Contributors: Pablo Cañas
 #
+"""Select and plot exoplanet transit candidates for an observing night."""
+
 from pathlib import Path
 
 from obsastro.api_provider.api_service import ApiResult, ApiService
@@ -56,18 +58,23 @@ exoplanet_cache = AstroCache(max_cache=int(1e12),
 @exoplanet_cache
 def query_full_exoplanet_db(query_id: str, force:bool= False):
     """
-    Queries the full exoplanet database for specific parameters.
-    This function uses the ApiService to query the "pscomppars" table for exoplanets
-    with non-zero transit midpoints and orbital periods. It retrieves a selection of
-    columns including planet name, coordinates, orbital period, transit midpoint, discovery
-    facility, transit duration, proper motions, and magnitudes.
+    Query the NASA Exoplanet Archive for planets with transit ephemerides.
+
+    The query selects planet names, coordinates, orbital periods, transit
+    midpoints and durations, discovery facilities, proper motions, and
+    magnitudes from the ``pscomppars`` table. Results are cached on disk for
+    seven days; ``force=True`` bypasses the cache.
+
     Args:
-        query_id (str): An identifier for the query (Needed for the cache hashing).
-        force (bool, optional): If True, forces the query to run regardless of cache or previous results. Default is False.
+        query_id: Identifier included in the cache key. It does not alter the
+            remote query.
+        force: If true, bypass the cache and query the archive again.
+
     Returns:
-        pandas.DataFrame: A DataFrame containing the queried exoplanet data.
+        A pandas DataFrame containing the selected archive columns.
+
     Raises:
-        Exception: If the query to the exoplanet database fails, an exception is raised with the error message.
+        Exception: If the archive query fails.
     """
 
     api_service = ApiService(verbose=True)
@@ -103,6 +110,12 @@ def _choose(dataframe: pd.DataFrame,
 
 
 class Nightly:
+    """Filter transit candidates and visualize their visibility for one night.
+
+    The figure from the most recent :meth:`plot` call is available as
+    :attr:`figure`.
+    """
+
     def __init__(self,
                  observatory="lasilla",
                  altitude_min=25,
@@ -126,6 +139,43 @@ class Nightly:
                  force_reload=False,
                  reload_days=7,
                  ):
+        """Load transit candidates and configure observing constraints.
+
+        Construction queries the full NASA Exoplanet Archive transit catalog.
+        The result is disk-cached for seven days; set ``force_reload`` to
+        bypass the cache. ``reload_days`` is accepted for compatibility but is
+        currently unused and does not change the cache lifetime.
+
+        Args:
+            observatory: An Astropy EarthLocation site name. ``"lasilla"``
+                and ``"paranal"`` are recognized aliases for display names;
+                other values are passed to Astropy's site registry.
+            altitude_min: Minimum target altitude in degrees.
+            night_angle: Solar-altitude threshold in degrees used to define
+                the night (normally a negative twilight angle).
+            moon_separation_min: Minimum target-to-Moon angular separation in
+                degrees.
+            vmag_min: Strict lower bound for the catalog V magnitude filter.
+            vmag_max: Strict upper bound for the catalog V magnitude filter.
+            transit_percent_min: Minimum observable fraction of a transit, as
+                a fraction from 0 to 1 (the filter uses a strict comparison).
+            baseline_min: Minimum baseline on a qualifying side, in hours.
+            baseline_max: Maximum baseline requested on either side of a
+                transit, in hours.
+            baseline_both: Selects the baseline filter's join rule. ``True``
+                accepts a candidate when either side meets ``baseline_min``;
+                ``False`` requires both sides to meet it.
+            default_duration: Duration in hours substituted when the catalog
+                has a zero or missing transit duration.
+            force_reload: If true, bypass the cached archive result.
+            reload_days: Accepted but currently unused; the cache lifetime is
+                configured independently as seven days.
+
+        Raises:
+            Exception: If the archive query fails.
+            astropy.coordinates.UnknownSiteError: If Astropy cannot resolve
+                the requested observatory.
+        """
         self._sunset = None
         self._sunrise = None
         self.figure = None
@@ -170,6 +220,16 @@ class Nightly:
 
     def observatory(self,
                     observatory):
+        """Set the observatory and reset the working candidate table.
+
+        The supplied name is passed to Astropy's EarthLocation site registry.
+        The aliases ``"lasilla"`` and ``"paranal"`` are displayed as La Silla
+        and Paranal, respectively. Selecting a site restores the complete
+        downloaded candidate table and resets the filter stage.
+
+        Args:
+            observatory: Astropy site name or one of the recognized aliases.
+        """
         self._observatory_name = observatories[observatory] if observatory in observatories else observatory
         self._observatory = apc.EarthLocation.of_site(observatory)
         self._planets = self._planets_all.copy()
@@ -186,6 +246,32 @@ class Nightly:
                     baseline_min=None, baseline_max=None, baseline_both=None,
                     default_duration=None,
                     ):
+        """Replace the stored transit and observing constraints.
+
+        This method replaces the full constraint dictionary: omitted
+        arguments are stored as ``None`` rather than retaining their previous
+        values. It updates the filter stage when supplied values affect an
+        earlier filtering stage, but does not itself run the filters; call
+        :meth:`plot` to recompute and display candidates for a date.
+
+        Args:
+            altitude_min: Minimum target altitude, in degrees.
+            night_angle: Solar-altitude threshold defining the night, in
+                degrees.
+            moon_separation_min: Minimum angular distance from the Moon, in
+                degrees.
+            vmag_min: Strict lower bound for catalog V magnitude.
+            vmag_max: Strict upper bound for catalog V magnitude.
+            transit_percent_min: Minimum observable transit fraction from 0
+                to 1; the implementation compares strictly greater than this
+                value.
+            baseline_min: Minimum baseline, in hours.
+            baseline_max: Maximum baseline requested around the transit, in
+                hours.
+            baseline_both: If true, the baseline filter accepts either side;
+                if false, both sides must meet ``baseline_min``.
+            default_duration: Fallback transit duration, in hours.
+        """
 
         # check if any of the new constraints affect the pre-ephemeris filter
         if self._stage > 0 and (night_angle is not None or
@@ -224,6 +310,19 @@ class Nightly:
     def set_date(self, date,
                  n_points=1440,  # 30sec precision
                  equinox_db='J2000'):
+        """Prepare night boundaries, Moon position, and candidate ephemerides.
+
+        This must be called before :meth:`apply_filters_needed`; :meth:`plot`
+        calls it automatically. Passing ``None`` is a no-op. The method
+        prepares state for the requested date and does not return a value.
+
+        Args:
+            date: Date accepted by ``astropy.time.Time``.
+            n_points: Number of samples used to locate solar twilight and
+                sunrise/sunset over the date.
+            equinox_db: Equinox passed to Astropy when constructing the
+                catalog coordinates.
+        """
         if date is None:
             return
 
@@ -319,6 +418,12 @@ class Nightly:
     # FILTERING
 
     def apply_filters_needed(self):
+        """Run any pending candidate filters for the date set by :meth:`set_date`.
+
+        Pre-ephemeris filters run before position-dependent filters, and the
+        candidate table is updated in place. Call :meth:`set_date` first; this
+        method does not return the table.
+        """
         if self._stage == 0:
             self._filter_pre_ephemeris()
             self._ephemeris()
@@ -448,31 +553,35 @@ class Nightly:
              save_dir: str = None,
              ):
         """
-        Plots the altitudes of the encountered exoplanet's stars for the given date with information about the
-        observation
+        Plot the target-altitude tracks and transit windows for one night.
 
-        Parameters
-        ----------
-            date: str
-                Date for which to plot
-            colorbar
-            mark_ra: (float, float)
-                RA region to mark in output plot
-            ax: matplotlib.Axes, matplotlib.Figure, int
-                axes where plot will be produced
-            precision : int
-                the number of altitudes points to plot between the start and the end of the stars' observation
-            extend : bool , optional
-                if True is given , then the plot will have only the transit's interval of the observation. If not,
-                then the plot will have the complete observations.
-            altitude_separation : float
-                separation in degrees between vertical altitude curves
-            save_dir : str
-                 Directory to save the plot to, if None the plot will not be saved
+        A new Matplotlib figure and axes are always created. The ``ax``
+        argument is currently ignored. The date is stored on the instance,
+        candidate filters are recomputed, and the figure is available as
+        :attr:`figure` for subsequent display or saving.
 
-        Returns
-        -------
-        object
+        Args:
+            date: Night date accepted by ``astropy.time.Time``. When
+                ``save_dir`` is used, this must be a string.
+            precision: Number of points sampled along each target's visible
+                track.
+            extend: If true, shade each target's full observable track in
+                addition to its transit and baseline intervals.
+            altitude_separation: Vertical offset in degrees between target
+                tracks in the plot.
+            ax: Accepted for compatibility, but currently ignored; a new
+                axes is created regardless.
+            mark_ra: Optional pair of hour values to shade on the top
+                apparent-sidereal-time axis.
+            colorbar: Whether to add the candidate-rank colorbar.
+            save_dir: Optional existing directory in which to save the plot as
+                ``<date>.png``. The directory is not created automatically.
+
+        Returns:
+            This ``Nightly`` instance, allowing calls to be chained.
+
+        Raises:
+            ValueError: If ``date`` is not specified.
         """
         self._planets = self._planets_all.copy()
         self.set_date(date)
@@ -624,14 +733,39 @@ class Nightly:
         return self
 
     def __getitem__(self, item):
+        """Return the current candidate rows for a planet name.
+
+        Args:
+            item: Planet name as it appears in the archive's ``pl_name``
+                column.
+
+        Returns:
+            A pandas DataFrame containing matching candidate rows.
+
+        Raises:
+            ValueError: If the name is absent from the current candidate
+                table.
+        """
         if item not in self._planets['pl_name']:
             raise ValueError(f"Name '{item} not found in remaining dataset")
         return self._planets.loc[self._planets['pl_name'] == item]
 
     def show(self):
+        """Display the figure from the most recent :meth:`plot` call.
+
+        Call :meth:`plot` first to create :attr:`figure`.
+        """
         self.figure.show()
 
     def savefig(self, filename):
+        """Save the figure from the most recent :meth:`plot` call.
+
+        Args:
+            filename: Destination path accepted by Matplotlib's
+                ``Figure.savefig``.
+
+        Call :meth:`plot` first to create :attr:`figure`.
+        """
         self.figure.savefig(filename)
 
 
