@@ -132,62 +132,100 @@ def _update_plot(func):
 # noinspection PyCompatibility,PyUnresolvedReferences
 class Obsrv(ocalc.ObsCalc):
     """
-    Class used to schedule day/hour of an exoplanet transit
+    Schedule the day and time of an exoplanet transit.
 
-    During initialization this object will generate two images which can
-    be interacted with.
+    During initialization, this object generates two plots, with mouse and
+    keyboard interaction enabled when ``interact`` is True.
 
-    Right Image:
-        Displays an exoplanet eclipsing transits across a specific frame,
-        where the x-axis shows the day of occurrence while the y-axis
-        corresponds to the hour of the event.
+    Left plot:
+        Overview of the observing period, with date on the x-axis and UT hour
+        on the y-axis. The background shows airmass, transit times are marked
+        with white dots, month boundaries with blue lines, and sunset,
+        sunrise, and twilight with shaded bands. Clicking a transit updates
+        the plot on the right.
 
-        Each transit is shown as a white dot which can be clicked to display
-        a plot image specific to that transit located to the left.
+    Right plot:
+        Elevation versus UT time for the selected transit, showing the target
+        elevation in teal and the Moon's elevation as a dashed amber line. A
+        horizontal line marks ``altitude_limit``.
 
-        Yellow lines are used to delimit months, the background color is used
-        to plot the expected airmass on that date and the grey bands shown
-        above and below represent the sun and twilight set and rise.
+    Clicking a transit prints its datetime in standard and Julian date formats.
 
-    Left Image:
-        Elevation vs time graph, showing the elevation of the transit in blue
-        vs the moon distance in yellow.
-
-    On each click, the object will print the datetime of the transit in
-    standard format and JD format.
-
-    Setters are used to change the parameters of the current Obsrv instance
-    while the interactive plot is active. Closing the plot and setting data
-    afterwards will cause unexpected behaviour.
+    Setters can change the parameters of the current Obsrv instance while the
+    interactive plot is active. Closing the plot and setting data afterwards
+    will cause unexpected behaviour.
 
     Parameters
     ----------
-    target : string, optional
-        Object to be observed
+    target : str, optional
+        Name of the object to observe. Defaults to None.
     show_twilight : bool, optional
+        Whether to show sunset, sunrise, and twilight bands in the left plot.
+        Defaults to True.
     show_months : bool, optional
+        Whether to show month boundaries in the left plot. Defaults to True.
     show_colorbar : bool, optional
+        Whether to show the airmass colorbar and its minimum value. Defaults
+        to True.
     show_transits : bool, optional
+        Whether to show transit markers in the left plot. Defaults to True.
     interact : bool, optional
+        Whether to enable mouse and keyboard interaction with the plots.
+        Defaults to True.
     savedir : str, optional
-        Directory where the plotted figures will be stored
+        Directory where figures are saved by the plot's save keyboard
+        shortcuts. Defaults to ``'fig/'``; the directory must already exist.
     altitude_limit : int, optional
+        Altitude, in degrees, shown as a reference line in the right plot.
+        Defaults to 30; this does not filter transits.
+    timespan : int or str, optional
+        Year to display, or a year range in ``'start-end'`` format. Defaults
+        to 2024.
+    site : str, optional
+        Observatory site used for the visibility calculations. Defaults to
+        ``'paranal'``.
+    equinox : str, optional
+        Equinox used when resolving the target coordinates. Defaults to
+        ``'J2000'``.
+    phase_offset : float, optional
+        Fraction of the orbital period by which to shift the transit epoch;
+        use 0.5 to show occultations instead of transits. Defaults to 0.
+    harvard_mirror : bool, optional
+        Whether to use the Harvard SIMBAD mirror when looking up the target.
+        Defaults to False.
+    samples : int, optional
+        Number of time samples across the requested period. Defaults to 120.
     central_time : int, optional
-        Central time of the y-axis. If outside the [-12,24] range then only
-        shows nighttime.
+        Controls the vertical time range. The current implementation supports
+        only values below -12 or above 24, which select the nighttime range;
+        values from -12 through 24 raise ``NotImplementedError``. Defaults
+        to 25.
+    nhours : int, optional
+        Number of hourly samples used to calculate sunset, sunrise, and
+        twilight. Defaults to 40.
+
+    The listed ``ObsCalc`` options are forwarded through ``**kwargs``. Other
+    keywords are not supported and may raise ``TypeError``.
 
     Attributes
     ----------
     params : dict
-        Store each parameter current values
+        Current configuration and plotting state, including the values used
+        to create and update the plots.
     cid : list
-        Stores interactive mode pyplot variables and methods
+        Matplotlib callback identifiers for mouse and keyboard interaction;
+        populated when ``interact`` is True.
     airmass : array_like
-    xlims, ylims : array_like
+        Airmass values for the observing-period date and time grid.
+    xlims : array_like
+        Horizontal limits of the left plot, in days from the start of the
+        observing period.
+    ylims : array_like
+        Vertical limits of the left plot, in UT hours.
 
     See Also
     --------
-    obsastro.exoplanet.obscalc.ObsCalc : Parent class which computes transit data
+    obsastro.exoplanet.obscalc.ObsCalc : Parent class that computes transit data.
 
     """
 
