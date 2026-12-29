@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/_static/obsastro-logo.png" alt="obsastro logo" width="180">
+</p>
+
 # obsastro
 
 Tools for planning and visualizing astronomical observations, including exoplanet

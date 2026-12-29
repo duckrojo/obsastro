@@ -22,3 +22,5 @@ language = "en"
 
 html_theme = "sphinx_rtd_theme"
 html_static_path = []
+html_logo = "_static/obsastro-logo.png"
+html_favicon = "_static/obsastro-favicon.ico"
