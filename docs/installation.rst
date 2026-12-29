@@ -37,7 +37,7 @@ Build a wheel and source distribution from the repository root with:
    uv build
 
 The distributions are written to ``dist/``. Install a built wheel into an
-environment with ``uv pip install dist/obsastro-0.0.1-py3-none-any.whl``.
+environment with ``uv pip install dist/obsastro-0.1.0-py3-none-any.whl``.
 
 The import package and project distribution are both named ``obsastro``. This
 build configuration does not imply that a release is available on PyPI; use

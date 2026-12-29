@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: obsastro
-Version: 0.0.1
+Version: 0.1.0
 Summary: Framework to easily schedule astronomical observations
 Author-email: Patricio Rojo <pato@das.uchile.cl>
 License-Expression: BSD-3-Clause

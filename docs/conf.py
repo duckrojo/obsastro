@@ -1,7 +1,7 @@
 project = "obsastro"
 copyright = "2026, Patricio Rojo"
 author = "Patricio Rojo"
-release = "0.0.1"
+release = "0.1.0"
 
 # Keep the docs build independent of application imports, caches, and network APIs.
 extensions = []
