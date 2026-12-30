@@ -2,6 +2,7 @@ LICENSE
 README.md
 pyproject.toml
 obsastro/__init__.py
+obsastro/definitions.py
 obsastro.egg-info/PKG-INFO
 obsastro.egg-info/SOURCES.txt
 obsastro.egg-info/dependency_links.txt
@@ -10,6 +11,7 @@ obsastro.egg-info/top_level.txt
 obsastro/api_provider/__init__.py
 obsastro/api_provider/api_exceptions.py
 obsastro/api_provider/api_service.py
+obsastro/api_provider/provider.py
 obsastro/cache/__init__.py
 obsastro/cache/cache.py
 obsastro/cache/utils.py

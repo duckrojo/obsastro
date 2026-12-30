@@ -18,11 +18,16 @@ Requires-Dist: jplephem
 Requires-Dist: lxml
 Requires-Dist: matplotlib
 Requires-Dist: pandas
+Requires-Dist: pandas-stubs~=2.3.1
 Requires-Dist: platformdirs
 Requires-Dist: scipy
 Requires-Dist: tomli-w
 Requires-Dist: tqdm
 Dynamic: license-file
+
+<p align="center">
+  <img src="docs/_static/obsastro-logo.png" alt="obsastro logo" width="180">
+</p>
 
 # obsastro
 
