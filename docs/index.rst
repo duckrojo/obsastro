@@ -11,10 +11,14 @@ the documentation build itself does not import the application or make those
 requests.
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
    :caption: User guide
 
    installation
+
+.. toctree::
+   :maxdepth: 2
+
    workflows
    configuration
    api

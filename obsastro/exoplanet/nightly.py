@@ -37,15 +37,12 @@ from matplotlib import figure
 import matplotlib as mpl
 
 from obsastro.cache.cache import AstroCache
+from obsastro.definitions import observatories
 from obsastro.utils.coordinates import hour_angle_for_altitude
-from obsastro.utils.general import figaxes
 
 TwoTuple = Tuple[float, float]
 
 __all__ = ['query_full_exoplanet_db', 'Nightly']
-
-observatories = {"lasilla": "La Silla",
-                 "paranal": "Paranal"}
 
 exoplanet_cache = AstroCache(max_cache=int(1e12),
                              lifetime=7,
@@ -188,6 +185,7 @@ class Nightly:
         self._end_night = None
         self._date = None
         self._civil_midday = None
+        self._observatory = None
 
         self._stage = 0  # processing stage... 0:no filter, 1:pre-ephem filter, 2:post-ephem filter
         self._planets = None
@@ -230,8 +228,17 @@ class Nightly:
         Args:
             observatory: Astropy site name or one of the recognized aliases.
         """
-        self._observatory_name = observatories[observatory] if observatory in observatories else observatory
-        self._observatory = apc.EarthLocation.of_site(observatory)
+        if observatory in observatories:
+            self._observatory_name = observatories[observatory][0]
+            if len(observatories[observatory]) > 1:
+                if len(observatories[observatory]) == 3:  # if no height info
+                    observatories[observatory].append(0)
+                self._observatory = apc.EarthLocation(*observatories[observatory][1:])
+            else:
+                self._observatory = apc.EarthLocation.of_site(observatory)
+        else:
+            self._observatory_name = observatory
+            self._observatory = apc.EarthLocation.of_site(observatory)
         self._planets = self._planets_all.copy()
         self._stage = 0
 
@@ -616,7 +623,7 @@ class Nightly:
         #    and left margin accommodates long names like "EPIC 220674823 b"
         f.subplots_adjust(
             top=0.89,  # Leave room for suptitle + subtitle + top x-axis
-            bottom=0.09,  # Leave room for bottom x-axis + legend
+            bottom=0.05,  # Leave room for bottom x-axis + legend
             left=0.14,  # Prevent clipping y-axis target labels
             right=0.9,
         )
@@ -664,34 +671,45 @@ class Nightly:
             ax.text(jd[baseline_f_index], cum_altitude,
                     s=f"{transit_time[baseline_f_index].iso[11:16]}",
                     fontsize=9)
-            ax.text(self._sunset.jd + 0.02, cum_altitude + altitude_separation//2,
+            ax.text(self._sunset.jd - 0.015, cum_altitude + altitude_separation//2,
                     s=f"{info['pl_orbper']:.1f}d\n{info['moon_separation']:.0f}$^\\circ$",
                     fontsize=9, ha='left')
-            ax.text(self._sunset.jd+0.02, cum_altitude + altitude_separation//2,
+            ax.text(self._sunset.jd - 0.015, cum_altitude + altitude_separation//2,
                     s=f"$P=$\n$\\Delta L=$",
                     fontsize=9, ha='right')
             ax.text(jd[baseline_i_index], cum_altitude,
                     s=transit_time[baseline_i_index].iso[11:16],
                     fontsize=9, ha='right')
-            # ax.text(jd[baseline_i_index], cum_altitude + altitude_separation//2,
-            #         s=f"$\\delta$ {info['dec']:.1f}",
-            #         fontsize=9, ha='right')
 
             cum_altitude += altitude_separation
+
+        ax.text(self._sunset.jd - 0.015, cum_altitude + altitude_separation // 3,
+                s=f"$P=$\n$\\Delta L=$",
+                fontsize=9, ha='right')
+        ax.text(self._sunset.jd - 0.015, cum_altitude + altitude_separation//3,
+                s=f"\nOrbital period\nLunar separation",
+                fontsize=9, ha='left')
 
         if colorbar:
             cax = f.add_axes([0.18, 0.55, 0.06, 0.3])
             f.colorbar(mappable=scalar_mappable, ticks=[0, 5, 10],
                        cax=cax, orientation='vertical', shrink=0.5,
                        )
-#        ax.set_xlabel(f'Planetary transits at "{self._observatory_name}" for the night after {self._date}', fontsize=13)
-        ax.set_xlabel(f'UTC time', fontsize=13)
+
+        ax.set_xlabel(f'All times are UTC', fontsize=13, labelpad=-15,
+                      bbox=dict(
+                                boxstyle="round,pad=0.3",
+                                facecolor="white",
+                                edgecolor="black",
+                                linewidth=1.0,
+                               )
+                      )
         delta_night = self._end_night.jd - self._start_night.jd
         ticks = [self._sunset.jd,
                  self._start_night.jd, self._end_night.jd,
                  self._sunrise.jd,
                  ]
-        plot_xlims = [self._start_night.jd - 0.15 * delta_night,
+        plot_xlims = [self._start_night.jd - 0.25 * delta_night,
                       self._end_night.jd + 0.2 * delta_night]
         ax.set_xticks(ticks)
         na = self._constraints['night_angle']
@@ -706,13 +724,21 @@ class Nightly:
         ax.axvspan(0, ticks[0], color='mistyrose', alpha=0.5, zorder=-1)
         ax.axvspan(ticks[3], plot_xlims[1], color='mistyrose', alpha=0.5, zorder=-1)
 
-        ax.set_yticks(altitude_separation*np.arange(len(self._planets)))
+        ax.set_yticks(altitude_separation*np.arange(len(self._planets)+1))
+        label_name = pd.concat([filtered_planets['pl_name'],
+                                pd.Series(["Planet's Name"])], ignore_index=True)
+        label_dec = pd.concat([filtered_planets['dec'].round(2).astype(str),
+                               pd.Series(["Declination"])], ignore_index=True)
+        label_mag = pd.concat([filtered_planets['sy_vmag'].round(2).astype(str),
+                               pd.Series(["Magnitude"])], ignore_index=True)
         ax.set_yticklabels(r"$\mathbf{" +
-                           filtered_planets['pl_name'] +
+                           label_name +
                            f"}}$\n$\\delta=$" +
-                           filtered_planets['dec'].round(2).astype(str) +
+                           label_dec +
                            "\n$M_V=$" +
-                           filtered_planets['sy_vmag'].round(2).astype(str))
+                           label_mag,
+                           fontdict={'fontsize': 10}
+                           )
         ax.set_xlim(plot_xlims)
         plt.setp(ax.yaxis.get_majorticklabels(), rotation=5, va="bottom")
         ax.grid(visible=True, axis="y")
