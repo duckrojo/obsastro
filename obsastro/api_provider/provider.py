@@ -12,7 +12,9 @@ from obsastro.api_provider.api_exceptions import ApiServiceError, SimbadProvider
 
 T = TypeVar("T")  # this means that the result can be any type
 logger = logging.getLogger(__name__)
-
+handler = logging.StreamHandler()
+handler.setLevel(logging.DEBUG)
+logger.addHandler(handler)
 
 def with_fallback(func: Callable) -> Callable:
     @wraps(func)
@@ -23,6 +25,7 @@ def with_fallback(func: Callable) -> Callable:
             fallback = getattr(self, "_fallback", None)
             if fallback is None:
                 raise
+            logger.info(f"Attempt failed, falling back to '{fallback}'")
             return fallback.request(*args, **kwargs)
 
     return wrapper
@@ -89,28 +92,61 @@ class DataProviderInterface(ABC):
         pass
     # NOTE: These two method are not specified, because they need to be implemented in the concrete classes.
 
+    @abstractmethod
+    def set_fallbacks(self, fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"):
+        """
+        Method that will set the fallback method overwriting any defaults.  It will clear all fallbacks if run with
+        None, or no keywords
+        """
+        pass
+    # NOTE: These two method are not specified, because they need to be implemented in the concrete classes.
+
+    @abstractmethod
+    def add_fallbacks(self, fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"):
+        """
+        Method that will adds fallbacks, keeping the defaults first.
+        """
+        pass
+    # NOTE: These two method are not specified, because they need to be implemented in the concrete classes.
+
 
 class DataProvider(DataProviderInterface):
+    _fallback = None
+
     def __init__(self,
                  fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"=None,
+                 add_fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"=None,
                  **kwargs):
         self._provider = None
-        self._fallback = None
-        self.set_fallbacks(fallbacks)
 
-    def set_fallbacks(self, fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"):
+        if fallbacks is not None:  # otherwise it will clear all fallbacks
+            self.set_fallbacks(fallbacks)
+        self.add_fallbacks(add_fallbacks)
+
+    def add_fallbacks(self, fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"):
         if fallbacks is None or not fallbacks:
             return
 
         if not isinstance(fallbacks, list):
             fallbacks = [fallbacks]
-        self._fallback = fallbacks[0](fallbacks=fallbacks[1:])
+        if self._fallback is not None:
+            self._fallback.add_fallbacks(fallbacks)
+        else:
+            self._fallback = fallbacks[0](fallbacks=fallbacks[1:])
+
+
+    def set_fallbacks(self, fallbacks: "type[DataProvider]|list[type[DataProvider]]|None"):
+        self._fallback = None
+        self.add_fallbacks(fallbacks)
 
     def request(self, **kwargs) -> ApiResult:
         raise NotImplementedError
 
     def supported_params(self) -> list:
         raise NotImplementedError
+
+    def __repr__(self) -> str:
+        return f"Generic Data Provider {self.__class__.__name__}, should be subclassed"
 
 
 class AstroqueryProvider(DataProvider):
@@ -119,13 +155,15 @@ class AstroqueryProvider(DataProvider):
 
 class SimbadProvider(AstroqueryProvider):
     def __init__(self, simbad_votable_fields=None,
-                 fallbacks=None):
+                 **kwargs):
 
         super().__init__(simbad_votable_fields=simbad_votable_fields,
-                         fallbacks=fallbacks)
+                         **kwargs)
+        if type(self) is SimbadProvider:
+            self.add_fallbacks(SimbadHarvardMirrorProvider)
+
         self._provider = Simbad()
-        if fallbacks is None:  # by default add mirror fallback
-            self.set_fallbacks(SimbadMirrorProvider)
+
 
         if simbad_votable_fields is not None:
             try:
@@ -138,7 +176,7 @@ class SimbadProvider(AstroqueryProvider):
                 )
 
     def supported_params(self) -> list:
-        return ["object_name", "verbose", "wildcard", "criteria", "get_query_payload"]
+        return ["object_name", "wildcard", "criteria", "get_query_payload"]
 
     @with_fallback
     def request(self, **kwargs) -> ApiResult:
@@ -151,32 +189,36 @@ class SimbadProvider(AstroqueryProvider):
             ApiResult: Result of the query. It will contain the data, success, error, source and is_fallback attributes.
         """
 
-        # we pop verbose argument since it's not used by the request class.
-        verbose = kwargs.pop("verbose", False)
         # Extract the parameters that are supported by the provider
         kwargs = {key: value for key, value in kwargs.items() if key in self.supported_params()}
 
-        if verbose:
-            logger.info(f"Querying SIMBAD {self._provider.server} with params:\n {kwargs}")
-            print(f"Querying SIMBAD {self._provider.server} with params:\n {kwargs}")
+        logger.info(f"Querying {self}")
+        logger.debug(f"Querying SIMBAD {self._provider.server} with params:\n   {kwargs}")
 
         try:
             response = self._provider.query_object(**kwargs)
-            print(f"alkda;ldsk{response}")
+            print(f"aaaaa {response}", flush=True)
             return ApiResult(
                 data=response,
                 success=True,
                 source=self.__class__.__name__,
             )
         except Exception as e:
-            logger.error(f"Error querying DataBase: {e}")
+            logger.debug(f"Error querying DataBase: {e}")
             raise SimbadProviderError(message=f"Error querying DataBase: {e}",)
 
+    def __repr__(self) -> str:
+        return f"Simbad Data Provider, original CDS source"
 
-class SimbadMirrorProvider(SimbadProvider):
+
+class SimbadHarvardMirrorProvider(SimbadProvider):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._provider.server = 'simbad.harvard.edu'
+
+    def __repr__(self) -> str:
+        return f"Simbad Data Provider, Harvard Mirror"
+
 
 
 class ExoplanetProvider(AstroqueryProvider):
@@ -189,5 +231,17 @@ class ExoplanetProvider(AstroqueryProvider):
 
 if __name__ == "__main__":
     provider = SimbadProvider()
-    result = provider.request(object_name="M31", verbose=True)
+    print("debug", flush=True)
+    logger.setLevel(logging.DEBUG)
+    result = provider.request(object_name="m1", verbose=True)
+    print(result)
+
+    print("now default", flush=True)
+    logger.setLevel(logging.INFO)
+    result = provider.request(object_name="m1")
+    print(result)
+
+    print("now quiet",flush=True)
+    logger.setLevel(logging.WARN)
+    result = provider.request(object_name="m1", quiet=True)
     print(result)
